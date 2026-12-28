@@ -31,6 +31,9 @@ form{max-width:650px;margin:25px auto;padding:20px;background:#1b1b1b;border:1px
 form input,form textarea{display:block;width:100%;padding:13px;margin:12px 0;background:#101010;border:1px solid #555;border-radius:5px;color:white;font-size:15px}
 form label{color:#d8ad55}
 form button{width:100%;margin-top:12px;background:#c69b45;color:#111;border:0;padding:13px;border-radius:5px;font-weight:bold;cursor:pointer}
+form button:disabled{opacity:.6;cursor:wait}
+.photo-help{color:#bbb;font-size:13px;line-height:1.6;margin:5px 0 15px}
+#uploadStatus{color:#d8ad55;font-size:14px;text-align:center;margin:12px 0}
 #success{display:none;text-align:center;max-width:650px;margin:25px auto;padding:30px 15px;background:#102719;border:1px solid #28a745;border-radius:10px}
 .check{color:#35d46b;font-size:55px}
 footer{text-align:center;padding:25px;color:#aaa;border-top:1px solid #554322;margin-top:40px}
@@ -74,13 +77,22 @@ footer{text-align:center;padding:25px;color:#aaa;border-top:1px solid #554322;ma
 <label>Adresse de livraison</label>
 <textarea id="adresse" required placeholder="Votre adresse complète"></textarea>
 
+<label>PHOTO PERSONNELLE (FACULTATIF)</label>
+<input type="file" id="photo" accept="image/*">
+<p class="photo-help">
+Vous souhaitez imprimer votre propre photo sur le mug ?
+Choisissez votre image ici. Formats image acceptés, maximum 10 Mo.
+</p>
+
+<div id="uploadStatus"></div>
+
 <button type="submit" id="submitBtn">CONFIRMER MA COMMANDE</button>
 </form>
 
 <div id="success">
 <div class="check">✓</div>
 <h2 style="color:#35d46b">WHATSAPP EST OUVERT !</h2>
-<p>Votre message de commande est prêt.</p>
+<p>Votre commande et le lien de votre photo sont prêts.</p>
 <p>Appuyez sur ENVOYER dans WhatsApp pour confirmer votre commande.</p>
 </div>
 
@@ -90,6 +102,9 @@ footer{text-align:center;padding:25px;color:#aaa;border-top:1px solid #554322;ma
 </footer>
 
 <script>
+const CLOUD_NAME = "hisiqjgs";
+const UPLOAD_PRESET = "design-artb-orders";
+
 const products = [
 {id:"s1",name:"MUG SIMPLE 01",price:17,category:"simple",img:"https://i.ibb.co/3bgdBw8/Caneca-Bicolor-Personalizada.jpg"},
 {id:"s2",name:"MUG SIMPLE 02",price:17,category:"simple",img:"https://i.ibb.co/N2Rw0c1q/watermarked-img-516590929684373707.jpg"},
@@ -181,7 +196,36 @@ function renderCart(){
  cart.reduce((sum,p)=>sum+p.price*p.qty,0);
 }
 
-document.getElementById("orderForm").addEventListener("submit",function(e){
+async function uploadCustomerPhoto(file){
+ if(!file)return "";
+
+ if(!file.type.startsWith("image/")){
+  throw new Error("Veuillez choisir un fichier image.");
+ }
+
+ if(file.size>10*1024*1024){
+  throw new Error("La photo dépasse 10 Mo. Choisissez une image plus petite.");
+ }
+
+ const formData=new FormData();
+ formData.append("file",file);
+ formData.append("upload_preset",UPLOAD_PRESET);
+
+ const response=await fetch(
+  `https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`,
+  {method:"POST",body:formData}
+ );
+
+ const result=await response.json();
+
+ if(!response.ok){
+  throw new Error(result.error?.message || "Erreur lors de l'envoi de la photo.");
+ }
+
+ return result.secure_url;
+}
+
+document.getElementById("orderForm").addEventListener("submit",async function(e){
  e.preventDefault();
 
  if(cart.length===0){
@@ -192,32 +236,56 @@ document.getElementById("orderForm").addEventListener("submit",function(e){
  const nom=document.getElementById("nom").value.trim();
  const telephone=document.getElementById("telephone").value.trim();
  const adresse=document.getElementById("adresse").value.trim();
+ const photo=document.getElementById("photo").files[0];
+ const submitBtn=document.getElementById("submitBtn");
+ const status=document.getElementById("uploadStatus");
 
- const produits=cart.map(p=>
-  "- "+p.name+" x "+p.qty+" = "+(p.price*p.qty)+" DT"
- ).join("\n");
+ // Ouvrir une fenêtre immédiatement pour éviter le blocage du navigateur.
+ const whatsappWindow=window.open("about:blank","_blank");
 
- const total=cart.reduce((sum,p)=>sum+p.price*p.qty,0);
+ submitBtn.disabled=true;
 
- const message=
-  "NOUVELLE COMMANDE - DESIGN ARTB\n\n"+
-  "Nom: "+nom+"\n"+
-  "Téléphone: "+telephone+"\n"+
-  "Adresse: "+adresse+"\n\n"+
-  "PRODUITS:\n"+produits+
-  "\n\nTOTAL: "+total+" DT";
+ try{
+  let photoURL="";
 
- const whatsappURL=
-  "https://wa.me/21650602280?text="+encodeURIComponent(message);
+  if(photo){
+   status.textContent="⏳ Téléchargement de votre photo en cours...";
+   photoURL=await uploadCustomerPhoto(photo);
+  }
 
- const whatsappWindow=window.open(whatsappURL,"_blank");
+  const produits=cart.map(p=>
+   "- "+p.name+" x "+p.qty+" = "+(p.price*p.qty)+" DT"
+  ).join("\n");
 
- if(whatsappWindow){
+  const total=cart.reduce((sum,p)=>sum+p.price*p.qty,0);
+
+  const message=
+   "NOUVELLE COMMANDE - DESIGN ARTB\n\n"+
+   "Nom: "+nom+"\n"+
+   "Téléphone: "+telephone+"\n"+
+   "Adresse: "+adresse+"\n\n"+
+   "PRODUITS:\n"+produits+
+   "\n\nTOTAL: "+total+" DT"+
+   (photoURL ? "\n\nPHOTO PERSONNELLE:\n"+photoURL : "\n\nAucune photo personnelle.");
+
+  const whatsappURL=
+   "https://wa.me/21650602280?text="+encodeURIComponent(message);
+
+  if(whatsappWindow){
+   whatsappWindow.location.href=whatsappURL;
+  }else{
+   window.location.href=whatsappURL;
+  }
+
   document.getElementById("orderForm").style.display="none";
   document.getElementById("success").style.display="block";
   document.getElementById("success").scrollIntoView({behavior:"smooth"});
- }else{
-  alert("Veuillez autoriser les fenêtres pop-up pour ouvrir WhatsApp.");
+
+ }catch(error){
+  if(whatsappWindow)whatsappWindow.close();
+  status.textContent="";
+  alert("Impossible d'envoyer la photo : "+error.message+"\nVeuillez réessayer.");
+  submitBtn.disabled=false;
  }
 });
 
