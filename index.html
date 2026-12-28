@@ -41,7 +41,11 @@ form button:disabled{opacity:.6;cursor:wait}
 #success{display:none;text-align:center;max-width:650px;margin:25px auto;padding:30px 15px;background:#102719;border:1px solid #28a745;border-radius:10px}
 .check{color:#35d46b;font-size:55px}
 footer{text-align:center;padding:25px;color:#aaa;border-top:1px solid #554322;margin-top:40px}
-@media(max-width:600px){header h1{font-size:29px}.cart{margin:20px 10px}form{margin:20px 10px}}
+@media(max-width:600px){
+ header h1{font-size:29px}
+ .cart{margin:20px 10px}
+ form{margin:20px 10px}
+}
 </style>
 </head>
 
@@ -114,9 +118,9 @@ Taille maximale : 15 Mo par image.
 
 <div id="success">
 <div class="check">✓</div>
-<h2 style="color:#35d46b">WHATSAPP EST OUVERT !</h2>
-<p>Votre commande et les liens de vos photos sont prêts.</p>
-<p>Appuyez sur ENVOYER dans WhatsApp pour confirmer votre commande.</p>
+<h2 style="color:#35d46b">COMMANDE ENREGISTRÉE !</h2>
+<p>Votre commande a été envoyée avec succès.</p>
+<p>Merci pour votre confiance ❤️</p>
 </div>
 
 <footer>
@@ -129,6 +133,35 @@ Taille maximale : 15 Mo par image.
 // CLOUDINARY
 const CLOUD_NAME = "hisiqjgs";
 const UPLOAD_PRESET = "design-artb-orders";
+
+// SUPABASE
+const SUPABASE_URL = "https://ysyvqwcjwajeoeqzdizf.supabase.co";
+
+const SUPABASE_KEY = "sb_publishable_NRNDovHkEBgFPnlVsI9tZQ_ccIPqygS";
+
+async function saveOrderToSupabase(order){
+
+ const response = await fetch(
+  SUPABASE_URL + "/rest/v1/orders",
+  {
+   method:"POST",
+   headers:{
+    "Content-Type":"application/json",
+    "apikey":SUPABASE_KEY,
+    "Authorization":"Bearer "+SUPABASE_KEY,
+    "Prefer":"return=minimal"
+   },
+   body:JSON.stringify(order)
+  }
+ );
+
+ if(!response.ok){
+  const error = await response.json();
+  throw new Error(error.message || "Erreur Supabase");
+ }
+
+ return true;
+}
 
 // PRODUITS
 const products = [
@@ -148,7 +181,7 @@ const products = [
 {id:"m4",name:"MUGS MAGIC 04",price:25,category:"magic",img:"https://i.ibb.co/cpRy7MW/watermarked-img-7261480176433483322.jpg"}
 ];
 
-// الكمية تبدأ بـ 1
+// QUANTITÉS
 let quantities={};
 let cart=[];
 
@@ -267,6 +300,7 @@ function renderCart(){
  const total=getGrandTotal();
 
  document.getElementById("subtotal").textContent=subtotal;
+
  document.getElementById("delivery").innerHTML=
   delivery===0
    ? '<span class="delivery-free">GRATUITE 🎉</span>'
@@ -335,7 +369,7 @@ async function uploadCustomerPhoto(file){
  return result.secure_url;
 }
 
-// إرسال الطلب
+// إرسال وحفظ الطلبية
 document.getElementById("orderForm").addEventListener("submit",async function(e){
 
  e.preventDefault();
@@ -373,17 +407,11 @@ document.getElementById("orderForm").addEventListener("submit",async function(e)
  const submitBtn=document.getElementById("submitBtn");
  const status=document.getElementById("uploadStatus");
 
- const whatsappWindow=window.open("about:blank","_blank");
-
- if(!whatsappWindow){
-  alert("Autorisez les fenêtres pop-up pour continuer.");
-  return;
- }
-
  submitBtn.disabled=true;
 
  try{
 
+  // رفع الصور
   let photoURLs=[];
 
   for(let i=0;i<photos.length;i++){
@@ -396,57 +424,61 @@ document.getElementById("orderForm").addEventListener("submit",async function(e)
    photoURLs.push(url);
   }
 
-  const produits=cart.map(p=>
-   "- "+p.name+" x "+p.qty+" = "+(p.price*p.qty)+" DT"
-  ).join("\n");
-
+  // حساب الطلبية
   const subtotal=getSubtotal();
   const delivery=getDelivery();
   const total=getGrandTotal();
 
-  let photosMessage="";
+  // بيانات الطلبية
+  const orderData={
 
-  if(photoURLs.length>0){
+   customer_name:nom,
+   customer_phone:telephone,
+   customer_address:adresse,
 
-   photosMessage="\n\nPHOTOS PERSONNELLES:\n";
+   products:cart.map(p=>({
+    id:p.id,
+    name:p.name,
+    price:p.price,
+    quantity:p.qty,
+    image:p.img
+   })),
 
-   photoURLs.forEach((url,index)=>{
-    photosMessage+="Photo "+(index+1)+": "+url+"\n";
-   });
+   photos:photoURLs,
 
-  }else{
+   subtotal:subtotal,
+   delivery:delivery,
+   total:total,
 
-   photosMessage="\n\nAucune photo personnelle.";
+   status:"NOUVELLE"
+  };
 
-  }
+  // حفظ في Supabase
+  status.textContent="⏳ Enregistrement de votre commande...";
 
-  const message=
-   "NOUVELLE COMMANDE - DESIGN ARTB\n\n"+
-   "Nom: "+nom+"\n"+
-   "Téléphone: "+telephone+"\n"+
-   "Adresse: "+adresse+"\n\n"+
-   "PRODUITS:\n"+produits+
-   "\n\nSOUS-TOTAL: "+subtotal+" DT"+
-   "\nFRAIS DE LIVRAISON: "+(delivery===0?"GRATUITE":"8 DT")+
-   "\nTOTAL À PAYER: "+total+" DT"+
-   photosMessage;
+  await saveOrderToSupabase(orderData);
 
-  const whatsappURL=
-   "https://wa.me/21650602280?text="+encodeURIComponent(message);
-
-  whatsappWindow.location.href=whatsappURL;
-
+  // تأكيد النجاح
   document.getElementById("orderForm").style.display="none";
+
   document.getElementById("success").style.display="block";
-  document.getElementById("success").scrollIntoView({behavior:"smooth"});
+
+  document.getElementById("success").scrollIntoView({
+   behavior:"smooth"
+  });
+
+  status.textContent="";
 
  }catch(error){
 
-  whatsappWindow.close();
+  console.error(error);
 
-  status.textContent="❌ Échec de l'envoi.";
+  status.textContent="❌ Échec de l'enregistrement.";
 
-  alert("Erreur : "+error.message+"\nVeuillez réessayer.");
+  alert(
+   "Erreur : "+error.message+
+   "\nVeuillez réessayer."
+  );
 
   submitBtn.disabled=false;
 
