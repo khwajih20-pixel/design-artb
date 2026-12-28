@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -80,13 +81,14 @@ footer{text-align:center;padding:25px;color:#aaa;border-top:1px solid #554322;ma
 <label>Adresse de livraison</label>
 <textarea id="adresse" required placeholder="Votre adresse complète"></textarea>
 
-<label>PHOTO PERSONNELLE (FACULTATIF)</label>
-<input type="file" id="photo" accept="image/jpeg,image/png,image/webp">
+<label>PHOTOS PERSONNELLES (FACULTATIF)</label>
+<input type="file" id="photo" accept="image/jpeg,image/png,image/webp" multiple>
 
 <p class="photo-help">
-Vous souhaitez imprimer votre propre photo sur le mug ?
-Choisissez une seule image ici. Formats JPG, PNG ou WEBP.
-Taille maximale : 15 Mo.
+Vous souhaitez imprimer vos propres photos sur le mug ?
+Vous pouvez choisir jusqu'à 5 images.
+Formats JPG, PNG ou WEBP.
+Taille maximale : 15 Mo par image.
 </p>
 
 <div id="uploadStatus"></div>
@@ -98,7 +100,7 @@ Taille maximale : 15 Mo.
 <div id="success">
 <div class="check">✓</div>
 <h2 style="color:#35d46b">WHATSAPP EST OUVERT !</h2>
-<p>Votre commande et le lien de votre photo sont prêts.</p>
+<p>Votre commande et les liens de vos photos sont prêts.</p>
 <p>Appuyez sur ENVOYER dans WhatsApp pour confirmer votre commande.</p>
 </div>
 
@@ -242,18 +244,39 @@ function renderCart(){
 
 }
 
-// رفع الصورة إلى Cloudinary
+// التثبت من الصور
+const photoInput=document.getElementById("photo");
+
+photoInput.addEventListener("change",function(){
+
+ const files=Array.from(this.files);
+
+ if(files.length>5){
+  alert("Vous pouvez choisir 5 photos maximum.");
+  this.value="";
+  return;
+ }
+
+ for(const file of files){
+
+  if(!["image/jpeg","image/png","image/webp"].includes(file.type)){
+   alert("Format non accepté. Choisissez JPG, PNG ou WEBP.");
+   this.value="";
+   return;
+  }
+
+  if(file.size>15*1024*1024){
+   alert("Une photo dépasse la taille maximale de 15 Mo.");
+   this.value="";
+   return;
+  }
+
+ }
+
+});
+
+// رفع صورة واحدة إلى Cloudinary
 async function uploadCustomerPhoto(file){
-
- if(!file)return "";
-
- if(!["image/jpeg","image/png","image/webp"].includes(file.type)){
-  throw new Error("Format non accepté. Choisissez JPG, PNG ou WEBP.");
- }
-
- if(file.size>15*1024*1024){
-  throw new Error("La photo dépasse 15 Mo.");
- }
 
  const formData=new FormData();
 
@@ -294,17 +317,32 @@ document.getElementById("orderForm").addEventListener("submit",async function(e)
  const nom=document.getElementById("nom").value.trim();
  const telephone=document.getElementById("telephone").value.trim();
  const adresse=document.getElementById("adresse").value.trim();
- const photo=document.getElementById("photo").files[0];
+
+ const photos=Array.from(photoInput.files);
+
+ if(photos.length>5){
+  alert("Vous pouvez choisir 5 photos maximum.");
+  return;
+ }
+
+ for(const photo of photos){
+
+  if(!["image/jpeg","image/png","image/webp"].includes(photo.type)){
+   alert("Format non accepté. Choisissez JPG, PNG ou WEBP.");
+   return;
+  }
+
+  if(photo.size>15*1024*1024){
+   alert("Chaque photo doit être inférieure à 15 Mo.");
+   return;
+  }
+
+ }
 
  const submitBtn=document.getElementById("submitBtn");
  const status=document.getElementById("uploadStatus");
 
- if(photo && photo.size>15*1024*1024){
-  alert("La photo dépasse 15 Mo.");
-  return;
- }
-
- // فتح نافذة واتساب أثناء تفاعل الحريف لتجنب منع النوافذ المنبثقة
+ // فتح نافذة واتساب أثناء تفاعل الحريف
  const whatsappWindow=window.open("about:blank","_blank");
 
  if(!whatsappWindow){
@@ -316,11 +354,17 @@ document.getElementById("orderForm").addEventListener("submit",async function(e)
 
  try{
 
-  let photoURL="";
+  let photoURLs=[];
 
-  if(photo){
-   status.textContent="⏳ Envoi de votre photo en cours...";
-   photoURL=await uploadCustomerPhoto(photo);
+  // رفع الصور واحدة تلو الأخرى
+  for(let i=0;i<photos.length;i++){
+
+   status.textContent=
+    "⏳ Envoi de la photo "+(i+1)+" sur "+photos.length+"...";
+
+   const url=await uploadCustomerPhoto(photos[i]);
+
+   photoURLs.push(url);
   }
 
   const produits=cart.map(p=>
@@ -329,6 +373,22 @@ document.getElementById("orderForm").addEventListener("submit",async function(e)
 
   const total=cart.reduce((sum,p)=>sum+p.price*p.qty,0);
 
+  let photosMessage="";
+
+  if(photoURLs.length>0){
+
+   photosMessage="\n\nPHOTOS PERSONNELLES:\n";
+
+   photoURLs.forEach((url,index)=>{
+    photosMessage+="Photo "+(index+1)+": "+url+"\n";
+   });
+
+  }else{
+
+   photosMessage="\n\nAucune photo personnelle.";
+
+  }
+
   const message=
    "NOUVELLE COMMANDE - DESIGN ARTB\n\n"+
    "Nom: "+nom+"\n"+
@@ -336,9 +396,7 @@ document.getElementById("orderForm").addEventListener("submit",async function(e)
    "Adresse: "+adresse+"\n\n"+
    "PRODUITS:\n"+produits+
    "\n\nTOTAL: "+total+" DT"+
-   (photoURL
-    ? "\n\nPHOTO PERSONNELLE:\n"+photoURL
-    : "\n\nAucune photo personnelle.");
+   photosMessage;
 
   const whatsappURL=
    "https://wa.me/21650602280?text="+encodeURIComponent(message);
