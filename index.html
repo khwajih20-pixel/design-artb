@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DESIGN ARTB</title>
+
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:Arial,sans-serif;background:#101010;color:white}
@@ -32,14 +33,15 @@ form input,form textarea{display:block;width:100%;padding:13px;margin:12px 0;bac
 form label{color:#d8ad55}
 form button{width:100%;margin-top:12px;background:#c69b45;color:#111;border:0;padding:13px;border-radius:5px;font-weight:bold;cursor:pointer}
 form button:disabled{opacity:.6;cursor:wait}
-.photo-help{color:#bbb;font-size:13px;line-height:1.6;margin:5px 0 15px}
-#uploadStatus{color:#d8ad55;font-size:14px;text-align:center;margin:12px 0}
+.photo-help{color:#bbb;font-size:13px;line-height:1.6}
+#uploadStatus{color:#d8ad55;text-align:center;font-size:14px;margin:12px 0}
 #success{display:none;text-align:center;max-width:650px;margin:25px auto;padding:30px 15px;background:#102719;border:1px solid #28a745;border-radius:10px}
 .check{color:#35d46b;font-size:55px}
 footer{text-align:center;padding:25px;color:#aaa;border-top:1px solid #554322;margin-top:40px}
 @media(max-width:600px){header h1{font-size:29px}.cart{margin:20px 10px}form{margin:20px 10px}}
 </style>
 </head>
+
 <body>
 
 <header>
@@ -68,6 +70,7 @@ footer{text-align:center;padding:25px;color:#aaa;border-top:1px solid #554322;ma
 <h2>FINALISER MA COMMANDE</h2>
 
 <form id="orderForm">
+
 <label>Nom et prénom</label>
 <input type="text" id="nom" required placeholder="Votre nom complet">
 
@@ -78,15 +81,18 @@ footer{text-align:center;padding:25px;color:#aaa;border-top:1px solid #554322;ma
 <textarea id="adresse" required placeholder="Votre adresse complète"></textarea>
 
 <label>PHOTO PERSONNELLE (FACULTATIF)</label>
-<input type="file" id="photo" accept="image/jpeg,image/png,image/webp" />
+<input type="file" id="photo" accept="image/jpeg,image/png,image/webp">
+
 <p class="photo-help">
 Vous souhaitez imprimer votre propre photo sur le mug ?
-Choisissez votre image ici. Formats image acceptés, maximum 10 Mo.
+Choisissez une seule image ici. Formats JPG, PNG ou WEBP.
+Taille maximale : 15 Mo.
 </p>
 
 <div id="uploadStatus"></div>
 
 <button type="submit" id="submitBtn">CONFIRMER MA COMMANDE</button>
+
 </form>
 
 <div id="success">
@@ -102,18 +108,23 @@ Choisissez votre image ici. Formats image acceptés, maximum 10 Mo.
 </footer>
 
 <script>
+
+// CLOUDINARY
 const CLOUD_NAME = "hisiqjgs";
 const UPLOAD_PRESET = "design-artb-orders";
 
+// PRODUITS
 const products = [
 {id:"s1",name:"MUG SIMPLE 01",price:17,category:"simple",img:"https://i.ibb.co/3bgdBw8/Caneca-Bicolor-Personalizada.jpg"},
 {id:"s2",name:"MUG SIMPLE 02",price:17,category:"simple",img:"https://i.ibb.co/N2Rw0c1q/watermarked-img-516590929684373707.jpg"},
 {id:"s3",name:"MUG SIMPLE 03",price:17,category:"simple",img:"https://i.ibb.co/V0SRvbRs/watermarked-img-16281181963833082128.jpg"},
 {id:"s4",name:"MUG SIMPLE 04",price:17,category:"simple",img:"https://i.ibb.co/7NBjRVNB/watermarked-img-14546475104109716306.jpg"},
+
 {id:"p1",name:"MUG PERSONNALISÉ 01",price:20,category:"perso",img:"https://i.ibb.co/nNqBWjr7/782852347756091489.jpg"},
 {id:"p2",name:"MUG PERSONNALISÉ 02",price:20,category:"perso",img:"https://i.ibb.co/FLPBX1TV/watermarked-img-12321989188963553555.jpg"},
 {id:"p3",name:"MUG PERSONNALISÉ 03",price:20,category:"perso",img:"https://i.ibb.co/4HpzMqj/watermarked-img-1552798030534736230.png"},
 {id:"p4",name:"MUG PERSONNALISÉ 04",price:20,category:"perso",img:"https://i.ibb.co/kr17Kzs/Por-fin-llega-febrero-El-mes-del-amor-y-del.jpg"},
+
 {id:"m1",name:"MUGS MAGIC 01",price:25,category:"magic",img:"https://i.ibb.co/JTR99fK/watermarked-img-7963777886373285718.jpg"},
 {id:"m2",name:"MUGS MAGIC 02",price:25,category:"magic",img:"https://i.ibb.co/Jjdt3ns3/watermarked-img-11896686481051524423.jpg"},
 {id:"m3",name:"MUGS MAGIC 03",price:25,category:"magic",img:"https://i.ibb.co/Nn7cFzmV/watermarked-img-11186959685364153056.jpg"},
@@ -122,98 +133,139 @@ const products = [
 
 let quantities={};
 let cart=[];
+
 products.forEach(p=>quantities[p.id]=0);
 
 function renderProducts(category="all"){
+
  const container=document.getElementById("products");
  container.innerHTML="";
+
  products.filter(p=>category==="all"||p.category===category).forEach(p=>{
+
   container.innerHTML+=`
   <div class="product">
    <img src="${p.img}" alt="${p.name}">
    <h3>${p.name}</h3>
    <div class="price">${p.price} DT</div>
+
    <div class="quantity">
     <button type="button" onclick="changeProductQty('${p.id}',-1)">−</button>
     <span id="q-${p.id}">${quantities[p.id]}</span>
     <button type="button" onclick="changeProductQty('${p.id}',1)">+</button>
    </div>
-   <button class="add" type="button" onclick="addToCart('${p.id}')">AJOUTER AU PANIER</button>
+
+   <button class="add" type="button" onclick="addToCart('${p.id}')">
+   AJOUTER AU PANIER
+   </button>
   </div>`;
+
  });
 }
 
-function showCategory(category){renderProducts(category)}
+function showCategory(category){
+ renderProducts(category);
+}
 
 function changeProductQty(id,amount){
+
  quantities[id]=Math.max(0,quantities[id]+amount);
+
  const display=document.getElementById("q-"+id);
  if(display)display.textContent=quantities[id];
+
 }
 
 function addToCart(id){
+
  const qty=quantities[id];
+
  if(qty<=0){
   alert("Choisissez une quantité avec + avant d'ajouter.");
   return;
  }
+
  const product=products.find(p=>p.id===id);
  const existing=cart.find(p=>p.id===id);
+
  if(existing)existing.qty+=qty;
  else cart.push({...product,qty:qty});
+
  quantities[id]=0;
+
  const display=document.getElementById("q-"+id);
  if(display)display.textContent=0;
+
  renderCart();
 }
 
 function changeCartQty(id,amount){
+
  const item=cart.find(p=>p.id===id);
  if(!item)return;
+
  item.qty+=amount;
- if(item.qty<=0)cart=cart.filter(p=>p.id!==id);
+
+ if(item.qty<=0){
+  cart=cart.filter(p=>p.id!==id);
+ }
+
  renderCart();
 }
 
 function renderCart(){
+
  const container=document.getElementById("cartItems");
+
  if(cart.length===0){
   container.innerHTML="Votre panier est vide.";
  }else{
+
   container.innerHTML=cart.map(p=>`
    <div class="cart-item">
     <span>${p.name} - ${p.price} DT</span>
+
     <div class="qty">
      <button type="button" onclick="changeCartQty('${p.id}',-1)">−</button>
      ${p.qty}
      <button type="button" onclick="changeCartQty('${p.id}',1)">+</button>
     </div>
+
     <strong>${p.price*p.qty} DT</strong>
    </div>
   `).join("");
+
  }
+
  document.getElementById("total").textContent=
  cart.reduce((sum,p)=>sum+p.price*p.qty,0);
+
 }
 
+// رفع الصورة إلى Cloudinary
 async function uploadCustomerPhoto(file){
+
  if(!file)return "";
 
- if(!file.type.startsWith("image/")){
-  throw new Error("Veuillez choisir un fichier image.");
+ if(!["image/jpeg","image/png","image/webp"].includes(file.type)){
+  throw new Error("Format non accepté. Choisissez JPG, PNG ou WEBP.");
  }
 
- if(file.size>10*1024*1024){
-  throw new Error("La photo dépasse 10 Mo. Choisissez une image plus petite.");
+ if(file.size>15*1024*1024){
+  throw new Error("La photo dépasse 15 Mo.");
  }
 
  const formData=new FormData();
+
  formData.append("file",file);
  formData.append("upload_preset",UPLOAD_PRESET);
 
  const response=await fetch(
   `https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`,
-  {method:"POST",body:formData}
+  {
+   method:"POST",
+   body:formData
+  }
  );
 
  const result=await response.json();
@@ -222,10 +274,16 @@ async function uploadCustomerPhoto(file){
   throw new Error(result.error?.message || "Erreur lors de l'envoi de la photo.");
  }
 
+ if(!result.secure_url){
+  throw new Error("Le lien de la photo n'a pas été reçu.");
+ }
+
  return result.secure_url;
 }
 
+// إرسال الطلب
 document.getElementById("orderForm").addEventListener("submit",async function(e){
+
  e.preventDefault();
 
  if(cart.length===0){
@@ -237,19 +295,31 @@ document.getElementById("orderForm").addEventListener("submit",async function(e)
  const telephone=document.getElementById("telephone").value.trim();
  const adresse=document.getElementById("adresse").value.trim();
  const photo=document.getElementById("photo").files[0];
+
  const submitBtn=document.getElementById("submitBtn");
  const status=document.getElementById("uploadStatus");
 
- // Ouvrir une fenêtre immédiatement pour éviter le blocage du navigateur.
+ if(photo && photo.size>15*1024*1024){
+  alert("La photo dépasse 15 Mo.");
+  return;
+ }
+
+ // فتح نافذة واتساب أثناء تفاعل الحريف لتجنب منع النوافذ المنبثقة
  const whatsappWindow=window.open("about:blank","_blank");
+
+ if(!whatsappWindow){
+  alert("Autorisez les fenêtres pop-up pour continuer.");
+  return;
+ }
 
  submitBtn.disabled=true;
 
  try{
+
   let photoURL="";
 
   if(photo){
-   status.textContent="⏳ Téléchargement de votre photo en cours...";
+   status.textContent="⏳ Envoi de votre photo en cours...";
    photoURL=await uploadCustomerPhoto(photo);
   }
 
@@ -266,31 +336,36 @@ document.getElementById("orderForm").addEventListener("submit",async function(e)
    "Adresse: "+adresse+"\n\n"+
    "PRODUITS:\n"+produits+
    "\n\nTOTAL: "+total+" DT"+
-   (photoURL ? "\n\nPHOTO PERSONNELLE:\n"+photoURL : "\n\nAucune photo personnelle.");
+   (photoURL
+    ? "\n\nPHOTO PERSONNELLE:\n"+photoURL
+    : "\n\nAucune photo personnelle.");
 
   const whatsappURL=
    "https://wa.me/21650602280?text="+encodeURIComponent(message);
 
-  if(whatsappWindow){
-   whatsappWindow.location.href=whatsappURL;
-  }else{
-   window.location.href=whatsappURL;
-  }
+  whatsappWindow.location.href=whatsappURL;
 
   document.getElementById("orderForm").style.display="none";
   document.getElementById("success").style.display="block";
   document.getElementById("success").scrollIntoView({behavior:"smooth"});
 
  }catch(error){
-  if(whatsappWindow)whatsappWindow.close();
-  status.textContent="";
-  alert("Impossible d'envoyer la photo : "+error.message+"\nVeuillez réessayer.");
+
+  whatsappWindow.close();
+
+  status.textContent="❌ Échec de l'envoi.";
+
+  alert("Erreur : "+error.message+"\nVeuillez réessayer.");
+
   submitBtn.disabled=false;
+
  }
+
 });
 
 renderProducts();
 renderCart();
+
 </script>
 </body>
 </html>
