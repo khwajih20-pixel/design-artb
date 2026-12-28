@@ -353,26 +353,52 @@ function renderCart(){
  document.getElementById("total").textContent=
  cart.reduce((sum,p)=>sum+p.price*p.qty,0);
 }
+document.getElementById("orderForm").addEventListener("submit", async function(e){
+ e.preventDefault();
 
-document.getElementById("orderForm").addEventListener("submit",function(e){
  if(cart.length===0){
-  e.preventDefault();
   alert("Veuillez ajouter au moins un produit à votre panier.");
   return;
  }
 
- document.getElementById("produitsCommande").value=
- cart.map(p=>p.name+" x "+p.qty+" = "+(p.price*p.qty)+" DT").join("\n");
+ const btn=document.getElementById("submitBtn");
+ btn.disabled=true;
+ btn.textContent="ENVOI EN COURS...";
 
- document.getElementById("totalCommande").value=
- document.getElementById("total").textContent+" DT";
+ const data={
+  _subject:"Nouvelle commande - DESIGN ARTB",
+  _template:"table",
+  _captcha:"false",
+  Nom:document.getElementById("nom").value,
+  Téléphone:document.getElementById("telephone").value,
+  Email:document.getElementById("email").value,
+  Adresse:document.getElementById("adresse").value,
+  "Produits commandés":cart.map(p=>p.name+" x "+p.qty+" = "+(p.price*p.qty)+" DT").join("\n"),
+  Total:document.getElementById("total").textContent+" DT"
+ };
 
- document.getElementById("submitBtn").textContent="ENVOI EN COURS...";
+ try{
+  const response=await fetch("https://formsubmit.co/ajax/khwajih20@gmail.com",{
+   method:"POST",
+   headers:{
+    "Content-Type":"application/json",
+    "Accept":"application/json"
+   },
+   body:JSON.stringify(data)
+  });
+
+  const result=await response.json();
+
+  if(response.ok && result.success){
+   document.getElementById("orderForm").style.display="none";
+   document.getElementById("success").style.display="block";
+   document.getElementById("success").scrollIntoView({behavior:"smooth"});
+  }else{
+   throw new Error("Échec de l'envoi");
+  }
+ }catch(error){
+  alert("Erreur d'envoi. Veuillez réessayer.");
+  btn.disabled=false;
+  btn.textContent="CONFIRMER MA COMMANDE";
+ }
 });
-
-renderProducts();
-renderCart();
-</script>
-
-</body>
-</html>
