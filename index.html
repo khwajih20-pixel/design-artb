@@ -28,6 +28,9 @@ h2{text-align:center;color:#d8ad55;margin:35px 10px 20px}
 .cart-item{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #444;padding:12px 0;flex-wrap:wrap}
 .qty button{background:#c69b45;border:0;padding:5px 11px;cursor:pointer;margin:0 4px}
 .total{text-align:right;color:#e0b85d;font-size:23px;font-weight:bold;margin-top:20px}
+.delivery-line{display:flex;justify-content:space-between;gap:10px;margin-top:15px;padding-top:12px;border-top:1px solid #555;color:#ddd;font-size:17px}
+.delivery-free{color:#35d46b;font-weight:bold}
+.grand-total{text-align:right;color:#e0b85d;font-size:25px;font-weight:bold;margin-top:18px}
 form{max-width:650px;margin:25px auto;padding:20px;background:#1b1b1b;border:1px solid #c69b45;border-radius:10px}
 form input,form textarea{display:block;width:100%;padding:13px;margin:12px 0;background:#101010;border:1px solid #555;border-radius:5px;color:white;font-size:15px}
 form label{color:#d8ad55}
@@ -64,7 +67,20 @@ footer{text-align:center;padding:25px;color:#aaa;border-top:1px solid #554322;ma
 <section class="cart" id="panier">
 <h2>MON PANIER</h2>
 <div id="cartItems">Votre panier est vide.</div>
-<div class="total">TOTAL : <span id="total">0</span> DT</div>
+
+<div class="delivery-line">
+<span>SOUS-TOTAL PRODUITS :</span>
+<strong><span id="subtotal">0</span> DT</strong>
+</div>
+
+<div class="delivery-line">
+<span>FRAIS DE LIVRAISON :</span>
+<strong id="delivery">0 DT</strong>
+</div>
+
+<div class="grand-total">
+TOTAL À PAYER : <span id="total">0</span> DT
+</div>
 </section>
 
 <h2>FINALISER MA COMMANDE</h2>
@@ -132,11 +148,23 @@ const products = [
 {id:"m4",name:"MUGS MAGIC 04",price:25,category:"magic",img:"https://i.ibb.co/cpRy7MW/watermarked-img-7261480176433483322.jpg"}
 ];
 
-// الكمية تبدأ بـ 1 لكل منتج
+// الكمية تبدأ بـ 1
 let quantities={};
 let cart=[];
 
 products.forEach(p=>quantities[p.id]=1);
+
+function getSubtotal(){
+ return cart.reduce((sum,p)=>sum+p.price*p.qty,0);
+}
+
+function getDelivery(){
+ return getSubtotal()>100 ? 0 : 8;
+}
+
+function getGrandTotal(){
+ return getSubtotal()+getDelivery();
+}
 
 function renderProducts(category="all"){
 
@@ -188,7 +216,6 @@ function addToCart(id){
  if(existing)existing.qty+=qty;
  else cart.push({...product,qty:qty});
 
- // بعد الإضافة يرجع العدد إلى 1
  quantities[id]=1;
 
  const display=document.getElementById("q-"+id);
@@ -235,9 +262,17 @@ function renderCart(){
 
  }
 
- document.getElementById("total").textContent=
- cart.reduce((sum,p)=>sum+p.price*p.qty,0);
+ const subtotal=getSubtotal();
+ const delivery=getDelivery();
+ const total=getGrandTotal();
 
+ document.getElementById("subtotal").textContent=subtotal;
+ document.getElementById("delivery").innerHTML=
+  delivery===0
+   ? '<span class="delivery-free">GRATUITE 🎉</span>'
+   : delivery+" DT";
+
+ document.getElementById("total").textContent=total;
 }
 
 // التثبت من الصور
@@ -365,7 +400,9 @@ document.getElementById("orderForm").addEventListener("submit",async function(e)
    "- "+p.name+" x "+p.qty+" = "+(p.price*p.qty)+" DT"
   ).join("\n");
 
-  const total=cart.reduce((sum,p)=>sum+p.price*p.qty,0);
+  const subtotal=getSubtotal();
+  const delivery=getDelivery();
+  const total=getGrandTotal();
 
   let photosMessage="";
 
@@ -389,7 +426,9 @@ document.getElementById("orderForm").addEventListener("submit",async function(e)
    "Téléphone: "+telephone+"\n"+
    "Adresse: "+adresse+"\n\n"+
    "PRODUITS:\n"+produits+
-   "\n\nTOTAL: "+total+" DT"+
+   "\n\nSOUS-TOTAL: "+subtotal+" DT"+
+   "\nFRAIS DE LIVRAISON: "+(delivery===0?"GRATUITE":"8 DT")+
+   "\nTOTAL À PAYER: "+total+" DT"+
    photosMessage;
 
   const whatsappURL=
