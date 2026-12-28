@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DESIGN ARTB - Administration</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101010;color:white;font-family:Arial,sans-serif}
+header{text-align:center;padding:25px;background:#19140d;border-bottom:2px solid #c69b45}
+h1,h2{color:#d8ad55}
+main{max-width:1100px;margin:25px auto;padding:15px}
+.panel,.order{background:#1b1b1b;border:1px solid #594523;border-radius:10px;padding:20px;margin-bottom:20px}
+input,button,select{padding:12px;border-radius:5px;border:1px solid #80632d}
+input{display:block;width:100%;margin:12px 0;background:#101010;color:white}
+button{background:#c69b45;color:#111;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.5}
+.hidden{display:none!important}
+.error{color:#ff7777}
+.success{color:#35d46b}
+.order h3{color:#e0b85d}
+.order p{line-height:1.6;overflow-wrap:anywhere}
+.order select{background:#101010;color:white}
+.photos{display:flex;flex-wrap:wrap;gap:10px}
+.photos img{width:110px;height:110px;object-fit:cover;border-radius:6px}
+.products{color:#ddd}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+small{color:#aaa}
+a{color:#e0b85d}
+</style>
+</head>
+<body>
+
+<header>
+<h1>DESIGN ARTB</h1>
+<p>ADMINISTRATION DES COMMANDES</p>
+</header>
+
+<main>
+
+<section class="panel" id="loginPanel">
+<h2>Connexion administrateur</h2>
+<form id="loginForm">
+<input id="email" type="email" placeholder="Adresse email" required>
+<input id="password" type="password" placeholder="Mot de passe" required>
+<button type="submit" id="loginBtn">SE CONNECTER</button>
+</form>
+<p id="loginError" class="error"></p>
+</section>
+
+<section id="dashboard" class="hidden">
+<div class="top">
+<h2>MES COMMANDES</h2>
+<div>
+<button onclick="loadOrders()">ACTUALISER</button>
+<button onclick="logout()">DÉCONNEXION</button>
+</div>
+</div>
+<p id="message"></p>
+<div id="orders"></div>
+</section>
+
+</main>
+
+<script>
+const SUPABASE_URL = "https://ysyvqwcjwajeoeqzdizf.supabase.co";
+const SUPABASE_KEY = "sb_publishable_NRNDovHkEBgFPnlVsI9tZQ_ccIPqygS";
+
+const ADMIN_UID = "f6eb39ba-3d9e-4426-b90d-c8c9e94f8f81";
+
+const db = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+const loginPanel = document.getElementById("loginPanel");
+const dashboard = document.getElementById("dashboard");
+const ordersBox = document.getElementById("orders");
+const message = document.getElementById("message");
+
+function safe(value){
+  return String(value ?? "").replace(/[&<>"']/g, c => ({
+    "&":"&amp;",
+    "<":"&lt;",
+    ">":"&gt;",
+    '"':"&quot;",
+    "'":"&#39;"
+  }[c]));
+}
+
+function showLogin(){
+  loginPanel.classList.remove("hidden");
+  dashboard.classList.add("hidden");
+}
+
+function showDashboard(){
+  loginPanel.classList.add("hidden");
+  dashboard.classList.remove("hidden");
+}
+
+async function checkSession(){
+  const {data,error} = await db.auth.getSession();
+
+  if(error || !data.session){
+    showLogin();
+    return;
+  }
+
+  if(data.session.user.id !== ADMIN_UID){
+    await db.auth.signOut();
+    showLogin();
+    document.getElementById("loginError").textContent =
+      "Accès refusé.";
+    return;
+  }
+
+  showDashboard();
+  await loadOrders();
+}
+
+document.getElementById("loginForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+
+  const btn = document.getElementById("loginBtn");
+  const errorBox = document.getElementById("loginError");
+
+  btn.disabled = true;
+  errorBox.textContent = "Connexion...";
+
+  const {data,error} = await db.auth.signInWithPassword({
+    email:document.getElementById("email").value.trim(),
+    password:document.getElementById("password").value
+  });
+
+  btn.disabled = false;
+
+  if(error){
+    errorBox.textContent = "Erreur : " + error.message;
+    return;
+  }
+
+  if(data.user.id !== ADMIN_UID){
+    await db.auth.signOut();
+    errorBox.textContent = "Accès refusé.";
+    return;
+  }
+
+  errorBox.textContent = "";
+  showDashboard();
+  await loadOrders();
+});
+
+async function logout(){
+  await db.auth.signOut();
+  showLogin();
+}
+
+function formatDate(date){
+  return new Date(date).toLocaleString("fr-FR");
+}
+
+function renderOrder(order){
+
+  const products = Array.isArray(order.products)
+    ? order.products : [];
+
+  const photos = Array.isArray(order.photos)
+    ? order.photos : [];
+
+  const productHTML = products.map(p=>`
+    <p>
+      ${safe(p.name)} × ${safe(p.quantity)}
+      — ${safe(p.price)} DT
+    </p>
+  `).join("");
+
+  const photoHTML = photos.map(url=>`
+    <a href="${safe(url)}" target="_blank" rel="noopener">
+      <img src="${safe(url)}" alt="Photo client">
+    </a>
+  `).join("");
+
+  const statuses = [
+    "NOUVELLE",
+    "EN PRÉPARATION",
+    "EXPÉDIÉE",
+    "TERMINÉE",
+    "ANNULÉE"
+  ];
+
+  const options = statuses.map(s=>`
+    <option value="${s}" ${order.status===s?"selected":""}>
+      ${s}
+    </option>
+  `).join("");
+
+  return `
+  <article class="order">
+    <div class="top">
+      <h3>Commande #${safe(order.id)}</h3>
+      <small>${safe(formatDate(order.created_at))}</small>
+    </div>
+
+    <p><b>Client :</b> ${safe(order.customer_name)}</p>
+    <p><b>Téléphone :</b> ${safe(order.customer_phone)}</p>
+    <p><b>Adresse :</b> ${safe(order.customer_address)}</p>
+
+    <hr>
+    <h3>Produits</h3>
+    <div class="products">${productHTML}</div>
+
+    <h3>Photos personnelles</h3>
+    <div class="photos">
+      ${photoHTML || "<p>Aucune photo.</p>"}
+    </div>
+
+    <hr>
+    <p>Sous-total : ${safe(order.subtotal)} DT</p>
+    <p>Livraison : ${safe(order.delivery)} DT</p>
+    <h3>Total : ${safe(order.total)} DT</h3>
+
+    <label>État de la commande :</label>
+    <select id="status-${safe(order.id)}">
+      ${options}
+    </select>
+
+    <button onclick="updateStatus(${Number(order.id)})">
+      ENREGISTRER LE STATUT
+    </button>
+    <p id="result-${safe(order.id)}"></p>
+  </article>
+  `;
+}
+
+async function loadOrders(){
+
+  message.textContent = "Chargement des commandes...";
+  ordersBox.innerHTML = "";
+
+  const {data,error} = await db
+    .from("orders")
+    .select("*")
+    .order("created_at",{ascending:false});
+
+  if(error){
+    message.textContent = "Erreur : " + error.message;
+    return;
+  }
+
+  message.textContent = data.length
+    ? data.length + " commande(s)"
+    : "Aucune commande pour le moment.";
+
+  ordersBox.innerHTML = data.map(renderOrder).join("");
+}
+
+async function updateStatus(id){
+
+  const status = document.getElementById("status-"+id).value;
+  const result = document.getElementById("result-"+id);
+
+  result.textContent = "Enregistrement...";
+
+  const {error} = await db
+    .from("orders")
+    .update({status:status})
+    .eq("id",id);
+
+  if(error){
+    result.className = "error";
+    result.textContent = "Erreur : " + error.message;
+    return;
+  }
+
+  result.className = "success";
+  result.textContent = "Statut mis à jour !";
+}
+
+checkSession();
+</script>
+</body>
+</html>
