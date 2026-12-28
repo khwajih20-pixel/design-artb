@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -133,10 +132,11 @@ const products = [
 {id:"m4",name:"MUGS MAGIC 04",price:25,category:"magic",img:"https://i.ibb.co/cpRy7MW/watermarked-img-7261480176433483322.jpg"}
 ];
 
+// الكمية تبدأ بـ 1 لكل منتج
 let quantities={};
 let cart=[];
 
-products.forEach(p=>quantities[p.id]=0);
+products.forEach(p=>quantities[p.id]=1);
 
 function renderProducts(category="all"){
 
@@ -171,7 +171,7 @@ function showCategory(category){
 
 function changeProductQty(id,amount){
 
- quantities[id]=Math.max(0,quantities[id]+amount);
+ quantities[id]=Math.max(1,quantities[id]+amount);
 
  const display=document.getElementById("q-"+id);
  if(display)display.textContent=quantities[id];
@@ -182,21 +182,17 @@ function addToCart(id){
 
  const qty=quantities[id];
 
- if(qty<=0){
-  alert("Choisissez une quantité avec + avant d'ajouter.");
-  return;
- }
-
  const product=products.find(p=>p.id===id);
  const existing=cart.find(p=>p.id===id);
 
  if(existing)existing.qty+=qty;
  else cart.push({...product,qty:qty});
 
- quantities[id]=0;
+ // بعد الإضافة يرجع العدد إلى 1
+ quantities[id]=1;
 
  const display=document.getElementById("q-"+id);
- if(display)display.textContent=0;
+ if(display)display.textContent=1;
 
  renderCart();
 }
@@ -275,7 +271,7 @@ photoInput.addEventListener("change",function(){
 
 });
 
-// رفع صورة واحدة إلى Cloudinary
+// رفع الصور إلى Cloudinary
 async function uploadCustomerPhoto(file){
 
  const formData=new FormData();
@@ -342,7 +338,6 @@ document.getElementById("orderForm").addEventListener("submit",async function(e)
  const submitBtn=document.getElementById("submitBtn");
  const status=document.getElementById("uploadStatus");
 
- // فتح نافذة واتساب أثناء تفاعل الحريف
  const whatsappWindow=window.open("about:blank","_blank");
 
  if(!whatsappWindow){
@@ -356,7 +351,6 @@ document.getElementById("orderForm").addEventListener("submit",async function(e)
 
   let photoURLs=[];
 
-  // رفع الصور واحدة تلو الأخرى
   for(let i=0;i<photos.length;i++){
 
    status.textContent=
