@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DESIGN ARTB MANAGER</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101114;color:#f5f5f5;font-family:Arial,sans-serif}
+header{background:#191a20;padding:18px;text-align:center;border-bottom:1px solid #30313a}
+header h1{margin:0;color:#e7b84b;font-size:23px}
+header p{color:#aaa;margin:7px 0 0;font-size:12px}
+.container{max-width:1100px;margin:auto;padding:16px}
+.card{background:#1b1c22;border:1px solid #30313a;border-radius:13px;padding:16px;margin-bottom:14px}
+h2{font-size:18px;color:#e7b84b;margin:0 0 14px}
+h3{font-size:15px;color:#e7b84b}
+input,select,textarea{width:100%;padding:12px;margin:6px 0;background:#101114;color:white;border:1px solid #393b44;border-radius:8px;font-size:14px}
+button{background:#e7b84b;color:#111;border:0;border-radius:8px;padding:11px 15px;font-weight:bold;cursor:pointer;margin:4px}
+button.secondary{background:#393b44;color:white}
+button.danger{background:#b83c3c;color:white}
+button.green{background:#238b61;color:white}
+button:disabled{opacity:.5;cursor:not-allowed}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.stat{background:#24252d;padding:15px;border-radius:10px;border:1px solid #343640}
+.stat small{color:#aaa}
+.stat strong{display:block;font-size:23px;margin-top:8px;color:#e7b84b}
+nav{display:flex;flex-wrap:wrap;gap:5px;margin:12px 0}
+nav button{flex:1;min-width:105px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:10px;border-bottom:1px solid #363741;text-align:right}
+th{color:#e7b84b}
+.tablewrap{overflow-x:auto}
+.muted{color:#aaa;font-size:12px}
+.hidden{display:none!important}
+.badge{padding:4px 7px;border-radius:5px;background:#333;font-size:11px}
+.ok{color:#54d69a}.warn{color:#f1bd54}.bad{color:#ff7777}
+.formgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}
+#message{padding:10px;border-radius:8px;margin:10px 0;display:none}
+#message.error{display:block;background:#572929;color:#ffdada}
+#message.success{display:block;background:#204b38;color:#d5ffe8}
+@media(max-width:600px){.container{padding:9px}.card{padding:12px}nav button{font-size:12px;padding:9px 5px}table{min-width:650px}}
+</style>
+</head>
+<body>
+
+<header>
+<h1>DESIGN ARTB MANAGER</h1>
+<p>إدارة المشروع والمبيعات والمخزون</p>
+</header>
+
+<div class="container">
+<div id="message"></div>
+
+<!-- AUTH -->
+<section id="auth" class="card">
+<h2>🔐 الدخول إلى حسابك</h2>
+<input id="email" type="email" placeholder="البريد الإلكتروني">
+<input id="password" type="password" placeholder="كلمة المرور">
+<button onclick="login()">تسجيل الدخول</button>
+<button class="secondary" onclick="signup()">إنشاء حساب جديد</button>
+<p class="muted">استعمل حساب Supabase الخاص بك.</p>
+</section>
+
+<!-- APP -->
+<div id="app" class="hidden">
+<div class="card">
+<div class="grid">
+<div>
+<strong id="userEmail"></strong>
+<p class="muted">حسابك الخاص</p>
+</div>
+<div>
+<button class="secondary" onclick="toggleLanguage()">العربية / Français</button>
+<button class="danger" onclick="logout()">خروج</button>
+</div>
+</div>
+</div>
+
+<nav>
+<button onclick="showPage('dashboard')">🏠 الرئيسية</button>
+<button onclick="showPage('orders')">📦 الطلبات</button>
+<button onclick="showPage('expenses')">💸 المصاريف</button>
+<button onclick="showPage('suppliers')">🚚 المزوّدون</button>
+<button onclick="showPage('stock')">📊 المخزون</button>
+</nav>
+
+<!-- DASHBOARD -->
+<section id="dashboard" class="page">
+<h2>📈 لوحة التحكم</h2>
+<div class="grid">
+<div class="stat"><small>مجموع الطلبات</small><strong id="sOrders">0</strong></div>
+<div class="stat"><small>قيمة المبيعات</small><strong id="sSales">0 د.ت</strong></div>
+<div class="stat"><small>المبالغ المقبوضة</small><strong id="sPaid">0 د.ت</strong></div>
+<div class="stat"><small>ديون الحرفاء</small><strong id="sDue">0 د.ت</strong></div>
+<div class="stat"><small>المصاريف</small><strong id="sExpenses">0 د.ت</strong></div>
+<div class="stat"><small>المتبقي بعد المصاريف</small><strong id="sBalance">0 د.ت</strong></div>
+</div>
+<div class="card" style="margin-top:14px">
+<h3>تنبيهات المخزون</h3>
+<div id="stockAlerts" class="muted">لا توجد تنبيهات.</div>
+</div>
+<p class="muted">ملاحظة: المتبقي هنا هو المقبوضات ناقص المصاريف المسجلة، وليس ربحاً صافياً محاسبياً.</p>
+</section>
+
+<!-- ORDERS -->
+<section id="orders" class="page hidden">
+<h2>📦 إدارة الطلبات</h2>
+<div class="card">
+<h3>إضافة طلب جديد</h3>
+<div class="formgrid">
+<input id="oCustomer" placeholder="اسم الحريف">
+<input id="oPhone" placeholder="رقم الهاتف">
+<select id="oProduct">
+<option value="Mug personnalisé">Mug personnalisé</option>
+<option value="Mug simple">Mug simple</option>
+<option value="Autre">منتج آخر</option>
+</select>
+<input id="oQty" type="number" min="1" value="1" placeholder="الكمية">
+<input id="oTotal" type="number" min="0" step="0.001" placeholder="المبلغ الجملي بالدينار">
+<input id="oPaid" type="number" min="0" step="0.001" value="0" placeholder="المبلغ المدفوع">
+<input id="oDueDate" type="date">
+<select id="oStatus">
+<option value="En attente">في الانتظار</option>
+<option value="En cours">قيد الإنجاز</option>
+<option value="Terminée">مكتمل</option>
+<option value="Annulée">ملغى</option>
+</select>
+</div>
+<textarea id="oNotes" placeholder="ملاحظات على الطلب"></textarea>
+<button onclick="addOrder()">➕ إضافة الطلب</button>
+</div>
+
+<div class="card">
+<h3>قائمة الطلبات</h3>
+<input id="orderSearch" placeholder="ابحث بالاسم أو رقم الهاتف..." oninput="renderOrders()">
+<div class="tablewrap"><table>
+<thead><tr><th>رقم</th><th>الحريف</th><th>المنتج</th><th>الكمية</th><th>المجموع</th><th>المدفوع</th><th>الباقي</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+<tbody id="ordersBody"></tbody>
+</table></div>
+</div>
+</section>
+
+<!-- EXPENSES -->
+<section id="expenses" class="page hidden">
+<h2>💸 المصاريف</h2>
+<div class="card">
+<h3>إضافة مصروف</h3>
+<input id="eTitle" placeholder="اسم المصروف">
+<input id="eAmount" type="number" min="0" step="0.001" placeholder="المبلغ بالدينار">
+<input id="eDate" type="date">
+<textarea id="eNotes" placeholder="ملاحظات"></textarea>
+<button onclick="addExpense()">إضافة المصروف</button>
+</div>
+<div class="card">
+<h3>قائمة المصاريف</h3>
+<div class="tablewrap"><table>
+<thead><tr><th>المصروف</th><th>المبلغ</th><th>التاريخ</th><th>ملاحظات</th><th></th></tr></thead>
+<tbody id="expensesBody"></tbody>
+</table></div>
+</div>
+</section>
+
+<!-- SUPPLIERS -->
+<section id="suppliers" class="page hidden">
+<h2>🚚 المزوّدون والديون</h2>
+<div class="card">
+<h3>إضافة مزوّد</h3>
+<input id="supName" placeholder="اسم المزوّد">
+<input id="supPhone" placeholder="رقم الهاتف">
+<textarea id="supNotes" placeholder="ملاحظات"></textarea>
+<button onclick="addSupplier()">إضافة المزوّد</button>
+</div>
+<div class="card">
+<h3>إضافة دين لمزوّد</h3>
+<select id="debtSupplier"></select>
+<input id="debtDescription" placeholder="سبب الدين أو السلعة">
+<input id="debtTotal" type="number" min="0" step="0.001" placeholder="المبلغ الجملي">
+<input id="debtPaid" type="number" min="0" step="0.001" value="0" placeholder="المبلغ المدفوع">
+<input id="debtDate" type="date">
+<button onclick="addDebt()">إضافة الدين</button>
+</div>
+<div class="card">
+<h3>ديون المزوّدين</h3>
+<div class="tablewrap"><table>
+<thead><tr><th>المزوّد</th><th>التفاصيل</th><th>المجموع</th><th>المدفوع</th><th>الباقي</th><th>إجراءات</th></tr></thead>
+<tbody id="debtsBody"></tbody>
+</table></div>
+</div>
+<div class="card">
+<h3>قائمة المزوّدين</h3>
+<div class="tablewrap"><table>
+<thead><tr><th>الاسم</th><th>الهاتف</th><th>ملاحظات</th></tr></thead>
+<tbody id="suppliersBody"></tbody>
+</table></div>
+</div>
+</section>
+
+<!-- STOCK -->
+<section id="stock" class="page hidden">
+<h2>📊 إدارة المخزون</h2>
+<div class="card">
+<h3>إضافة مادة للمخزون</h3>
+<input id="stName" placeholder="اسم المادة (كؤوس، ورق، حبر...)">
+<div class="formgrid">
+<input id="stQty" type="number" min="0" step="0.01" placeholder="الكمية الحالية">
+<input id="stUnit" placeholder="الوحدة (قطعة، علبة...)">
+<input id="stPrice" type="number" min="0" step="0.001" placeholder="سعر الشراء للوحدة">
+<input id="stMin" type="number" min="0" step="0.01" placeholder="حد التنبيه عند النقص">
+</div>
+<button onclick="addStock()">إضافة للمخزون</button>
+</div>
+<div class="card">
+<h3>المخزون الحالي</h3>
+<div class="tablewrap"><table>
+<thead><tr><th>المادة</th><th>الكمية</th><th>الوحدة</th><th>سعر الشراء</th><th>الحد الأدنى</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+<tbody id="stockBody"></tbody>
+</table></div>
+</div>
+</section>
+
+</div>
+</div>
+
+<script>
+const SUPABASE_URL="https://ysyvqwcjwajeoeqzdizf.supabase.co";
+const SUPABASE_KEY="sb_publishable_NRNDovHkEBgFPnlVsI9tZQ_ccIPqygS";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+let user=null;
+let orders=[],expenses=[],suppliers=[],debts=[],stocks=[];
+let lang="ar";
+
+const $=id=>document.getElementById(id);
+const money=n=>(Number(n)||0).toFixed(3)+" د.ت";
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function msg(text,type="success"){
+ const el=$("message");
+ el.textContent=text;
+ el.className=type;
+ el.style.display="block";
+ setTimeout(()=>el.style.display="none",4500);
+}
+function num(id){return Number($(id).value)||0}
+function dateToday(){return new Date().toISOString().slice(0,10)}
+
+async function login(){
+ const email=$("email").value.trim(),password=$("password").value;
+ if(!email||!password)return msg("أدخل البريد الإلكتروني وكلمة المرور","error");
+ const {error}=await db.auth.signInWithPassword({email,password});
+ if(error)return msg(error.message,"error");
+ await startApp();
+}
+async function signup(){
+ const email=$("email").value.trim(),password=$("password").value;
+ if(!email||password.length<6)return msg("أدخل بريداً صحيحاً وكلمة مرور من 6 أحرف على الأقل","error");
+ const {data,error}=await db.auth.signUp({email,password});
+ if(error)return msg(error.message,"error");
+ if(!data.session){
+  msg("تم إنشاء الحساب. تحقق من بريدك الإلكتروني لتأكيد التسجيل.");
+ }else await startApp();
+}
+async function logout(){
+ await db.auth.signOut();
+ user=null;
+ $("app").classList.add("hidden");
+ $("auth").classList.remove("hidden");
+}
+async function startApp(){
+ const {data:{user:u}}=await db.auth.getUser();
+ if(!u)return;
+ user=u;
+ $("auth").classList.add("hidden");
+ $("app").classList.remove("hidden");
+ $("userEmail").textContent=u.email||"";
+ await refresh();
+ showPage("dashboard");
+}
+db.auth.onAuthStateChange((event,session)=>{
+ if(event==="SIGNED_OUT"){
+  $("app").classList.add("hidden");
+  $("auth").classList.remove("hidden");
+ }
+});
+async function loadTable(table){
+ const {data,error}=await db.from(table).select("*").order("created_at",{ascending:false}).limit(500);
+ if(error)throw error;
+ return data||[];
+}
+async function refresh(){
+ try{
+  [orders,expenses,suppliers,debts,stocks]=await Promise.all([
+   loadTable("manager_orders"),
+   loadTable("manager_expenses"),
+   loadTable("manager_suppliers"),
+   loadTable("manager_supplier_debts"),
+   loadTable("manager_stock")
+  ]);
+  renderAll();
+ }catch(e){msg("خطأ في تحميل البيانات: "+e.message,"error")}
+}
+function renderAll(){
+ renderDashboard();renderOrders();renderExpenses();renderSuppliers();renderDebts();renderStock();
+}
+function showPage(id){
+ document.querySelectorAll(".page").forEach(p=>p.classList.add("hidden"));
+ $(id).classList.remove("hidden");
+ renderAll();
+}
+function renderDashboard(){
+ const sales=orders.filter(o=>o.order_status!=="Annulée").reduce((s,o)=>s+Number(o.total_amount||0),0);
+ const paid=orders.filter(o=>o.order_status!=="Annulée").reduce((s,o)=>s+Number(o.paid_amount||0),0);
+ const ex=expenses.reduce((s,e)=>s+Number(e.amount||0),0);
+ $("sOrders").textContent=orders.length;
+ $("sSales").textContent=money(sales);
+ $("sPaid").textContent=money(paid);
+ $("sDue").textContent=money(sales-paid);
+ $("sExpenses").textContent=money(ex);
+ $("sBalance").textContent=money(paid-ex);
+ const low=stocks.filter(s=>Number(s.quantity)<=Number(s.minimum_quantity));
+ $("stockAlerts").innerHTML=low.length?low.map(s=>`<p class="warn">⚠️ ${esc(s.product_name)}: ${s.quantity} ${esc(s.unit||"")}</p>`).join(""):"المخزون في حالة جيدة.";
+}
+function renderOrders(){
+ const q=($("orderSearch")?.value||"").toLowerCase();
+ $("ordersBody").innerHTML=orders.filter(o=>
+  (o.customer_name||"").toLowerCase().includes(q)||(o.phone||"").toLowerCase().includes(q)
+ ).map(o=>{
+  const due=Number(o.total_amount)-Number(o.paid_amount);
+  return `<tr>
+  <td>#${esc(o.order_number??o.id)}</td>
+  <td>${esc(o.customer_name)}<br><small>${esc(o.phone)}</small></td>
+  <td>${esc(o.product)}</td><td>${o.quantity}</td>
+  <td>${money(o.total_amount)}</td><td>${money(o.paid_amount)}</td>
+  <td class="${due>0?"warn":"ok"}">${money(due)}</td>
+  <td>${esc(o.order_status)}</td>
+  <td><button class="green" onclick="payOrder('${o.id}')">خلاص</button>
+  <button class="danger" onclick="deleteOrder('${o.id}')">حذف</button></td></tr>`;
+ }).join("");
+}
+async function addOrder(){
+ const total=num("oTotal"),paid=num("oPaid"),qty=num("oQty");
+ if(!$("oCustomer").value.trim()||total<=0||qty<=0||paid<0||paid>total)return msg("تحقق من بيانات الطلب والمبالغ","error");
+ const row={
+  customer_name:$("oCustomer").value.trim(),
+  phone:$("oPhone").value.trim(),
+  product:$("oProduct").value,
+  quantity:qty,total_amount:total,paid_amount:paid,
+  order_status:$("oStatus").value,
+  due_date:$("oDueDate").value||null,
+  notes:$("oNotes").value.trim(),
+  user_id:user.id
+ };
+ const {data,error}=await db.from("manager_orders").insert(row).select().single();
+ if(error)return msg(error.message,"error");
+ if(paid>0){
+  const {error:pe}=await db.from("manager_payments").insert({
+   order_id:data.id,amount:paid,payment_date:dateToday(),notes:"دفعة أولى",user_id:user.id
+  });
+  if(pe)msg("تم إنشاء الطلب لكن تعذر تسجيل الدفعة: "+pe.message,"error");
+ }
+ ["oCustomer","oPhone","oTotal","oNotes","oDueDate"].forEach(id=>$(id).value="");
+ $("oQty").value=1;$("oPaid").value=0;
+ await refresh();msg("تمت إضافة الطلب بنجاح");
+}
+async function payOrder(id){
+ const order=orders.find(o=>String(o.id)===String(id));
+ if(!order)return;
+ const remaining=Number(order.total_amount)-Number(order.paid_amount);
+ if(remaining<=0)return msg("الطلب مدفوع بالكامل");
+ const amount=Number(prompt("المبلغ الذي دفعه الحريف؟ المبلغ المتبقي: "+money(remaining)));
+ if(!Number.isFinite(amount)||amount<=0||amount>remaining)return msg("المبلغ غير صحيح","error");
+ const {error:pe}=await db.from("manager_payments").insert({
+  order_id:order.id,amount,payment_date:dateToday(),notes:"خلاص حريف",user_id:user.id
+ });
+ if(pe)return msg(pe.message,"error");
+ const {error}=await db.from("manager_orders").update({paid_amount:Number(order.paid_amount)+amount}).eq("id",id);
+ if(error)return msg(error.message,"error");
+ await refresh();msg("تم تسجيل الخلاص");
+}
+async function deleteOrder(id){
+ if(!confirm("هل تريد حذف الطلب؟"))return;
+ const {error}=await db.from("manager_orders").delete().eq("id",id);
+ if(error)return msg("تعذر الحذف. قد يكون للطلب دفعات مرتبطة به. "+error.message,"error");
+ await refresh();msg("تم حذف الطلب");
+}
+function renderExpenses(){
+ $("expensesBody").innerHTML=expenses.map(e=>`<tr><td>${esc(e.title)}</td><td>${money(e.amount)}</td><td>${esc(e.expense_date||"")}</td><td>${esc(e.notes)}</td><td><button class="danger" onclick="deleteExpense('${e.id}')">حذف</button></td></tr>`).join("");
+}
+async function addExpense(){
+ const title=$("eTitle").value.trim(),amount=num("eAmount");
+ if(!title||amount<=0)return msg("أدخل اسم المصروف ومبلغه","error");
+ const {error}=await db.from("manager_expenses").insert({
+  title,amount,expense_date:$("eDate").value||dateToday(),
+  notes:$("eNotes").value.trim(),user_id:user.id
+ });
+ if(error)return msg(error.message,"error");
+ $("eTitle").value="";$("eAmount").value="";$("eNotes").value="";
+ await refresh();msg("تمت إضافة المصروف");
+}
+async function deleteExpense(id){
+ if(!confirm("حذف المصروف؟"))return;
+ const {error}=await db.from("manager_expenses").delete().eq("id",id);
+ if(error)return msg(error.message,"error");
+ await refresh();
+}
+function renderSuppliers(){
+ $("suppliersBody").innerHTML=suppliers.map(s=>`<tr><td>${esc(s.name)}</td><td>${esc(s.phone)}</td><td>${esc(s.notes)}</td></tr>`).join("");
+ $("debtSupplier").innerHTML=suppliers.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join("");
+}
+async function addSupplier(){
+ const name=$("supName").value.trim();
+ if(!name)return msg("أدخل اسم المزوّد","error");
+ const {error}=await db.from("manager_suppliers").insert({
+  name,phone:$("supPhone").value.trim(),notes:$("supNotes").value.trim(),user_id:user.id
+ });
+ if(error)return msg(error.message,"error");
+ $("supName").value="";$("supPhone").value="";$("supNotes").value="";
+ await refresh();msg("تمت إضافة المزوّد");
+}
+function renderDebts(){
+ $("debtsBody").innerHTML=debts.map(d=>{
+  const s=suppliers.find(x=>String(x.id)===String(d.supplier_id));
+  return `<tr><td>${esc(s?.name||"مزوّد")}</td><td>${esc(d.description)}</td><td>${money(d.total_amount)}</td><td>${money(d.paid_amount)}</td><td class="warn">${money(Number(d.total_amount)-Number(d.paid_amount))}</td><td><button class="green" onclick="payDebt('${d.id}')">خلاص</button></td></tr>`;
+ }).join("");
+}
+async function addDebt(){
+ const total=num("debtTotal"),paid=num("debtPaid"),supplier=$("debtSupplier").value;
+ if(!supplier||!$("debtDescription").value.trim()||total<=0||paid<0||paid>total)return msg("تحقق من بيانات الدين","error");
+ const {error}=await db.from("manager_supplier_debts").insert({
+  supplier_id:supplier,description:$("debtDescription").value.trim(),
+  total_amount:total,paid_amount:paid,due_date:$("debtDate").value||null,user_id:user.id
+ });
+ if(error)return msg(error.message,"error");
+ $("debtDescription").value="";$("debtTotal").value="";$("debtPaid").value=0;
+ await refresh();msg("تمت إضافة الدين");
+}
+async function payDebt(id){
+ const d=debts.find(x=>String(x.id)===String(id));
+ if(!d)return;
+ const remaining=Number(d.total_amount)-Number(d.paid_amount);
+ const amount=Number(prompt("المبلغ المدفوع للمزوّد؟ الباقي: "+money(remaining)));
+ if(!Number.isFinite(amount)||amount<=0||amount>remaining)return msg("المبلغ غير صحيح","error");
+ const {error}=await db.from("manager_supplier_debts").update({
+  paid_amount:Number(d.paid_amount)+amount
+ }).eq("id",id);
+ if(error)return msg(error.message,"error");
+ await refresh();msg("تم تحديث خلاص المزوّد");
+}
+async function addStock(){
+ const name=$("stName").value.trim(),quantity=num("stQty");
+ if(!name||quantity<0)return msg("أدخل اسم المادة والكمية","error");
+ const {data,error}=await db.from("manager_stock").insert({
+  product_name:name,quantity,unit:$("stUnit").value.trim(),
+  purchase_price:num("stPrice"),minimum_quantity:num("stMin"),user_id:user.id
+ }).select().single();
+ if(error)return msg(error.message,"error");
+ if(quantity>0){
+  await db.from("manager_stock_movements").insert({
+   stock_id:data.id,movement_type:"in",quantity,notes:"رصيد أولي",user_id:user.id
+  });
+ }
+ ["stName","stQty","stUnit","stPrice","stMin"].forEach(id=>$(id).value="");
+ await refresh();msg("تمت إضافة المادة للمخزون");
+}
+function renderStock(){
+ $("stockBody").innerHTML=stocks.map(s=>{
+  const low=Number(s.quantity)<=Number(s.minimum_quantity);
+  return `<tr><td>${esc(s.product_name)}</td><td>${s.quantity}</td><td>${esc(s.unit)}</td><td>${money(s.purchase_price)}</td><td>${s.minimum_quantity}</td><td class="${low?"warn":"ok"}">${low?"مخزون منخفض":"متوفر"}</td><td><button class="green" onclick="moveStock('${s.id}')">تعديل الكمية</button></td></tr>`;
+ }).join("");
+}
+async function moveStock(id){
+ const s=stocks.find(x=>String(x.id)===String(id));
+ if(!s)return;
+ const action=prompt("اكتب in لإضافة كمية أو out لإخراج كمية");
+ if(!["in","out"].includes(action))return;
+ const qty=Number(prompt("الكمية؟"));
+ if(!Number.isFinite(qty)||qty<=0)return msg("الكمية غير صحيحة","error");
+ const next=Number(s.quantity)+(action==="in"?qty:-qty);
+ if(next<0)return msg("الكمية الموجودة غير كافية","error");
+ const {error:me}=await db.from("manager_stock_movements").insert({
+  stock_id:id,movement_type:action,quantity:qty,notes:"تعديل يدوي",user_id:user.id
+ });
+ if(me)return msg(me.message,"error");
+ const {error}=await db.from("manager_stock").update({quantity:next}).eq("id",id);
+ if(error)return msg(error.message,"error");
+ await refresh();msg("تم تحديث المخزون");
+}
+function toggleLanguage(){
+ lang=lang==="ar"?"fr":"ar";
+ document.documentElement.lang=lang;
+ document.documentElement.dir=lang==="ar"?"rtl":"ltr";
+ msg(lang==="ar"?"تم اختيار العربية":"Langue arabe sélectionnée");
+}
+(async()=>{
+ $("eDate").value=dateToday();
+ $("debtDate").value=dateToday();
+ const {data:{session}}=await db.auth.getSession();
+ if(session)await startApp();
+})();
+</script>
+</body>
+</html>
