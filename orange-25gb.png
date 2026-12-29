@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orange - Surprise</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#080808;color:white;
+ font-family:Arial;text-align:center;
+ min-height:100vh;display:grid;place-items:center;
+}
+#start,#alert,#end{padding:20px;width:100%}
+img{width:100%;max-width:600px;border-radius:12px;cursor:pointer}
+#alert,#end{display:none}
+h1{color:#ff2424}
+.timer{font-size:65px;color:red;font-weight:bold}
+button{padding:15px 25px;border:0;border-radius:12px}
+</style>
+</head>
+<body>
+
+<div id="start">
+<img src="orange-25gb.png" onclick="begin()" alt="Image humoristique Orange">
+<p>Offre fictive – cliquez pour découvrir la surprise !</p>
+</div>
+
+<div id="alert">
+<div style="font-size:65px">⚠️</div>
+<h1>ALERTE VIRUS !</h1>
+<h2>SIMULATION DE PIRATAGE</h2>
+<p>Votre appareil semble compromis...</p>
+<div class="timer" id="timer">01:00</div>
+<p>Simulation humoristique, aucune menace réelle.</p>
+</div>
+
+<div id="end">
+<div style="font-size:70px">😂🤣</div>
+<h1 style="color:#00e676">POISSON D'AVRIL !</h1>
+<h2>TON TÉLÉPHONE EST INTACT !</h2>
+<p>Je t'ai bien eu mon ami !</p>
+</div>
+
+<script>
+function begin(){
+ document.getElementById('start').style.display='none';
+ document.getElementById('alert').style.display='block';
+ let seconds=60;
+ let timer=setInterval(()=>{
+ seconds--;
+ document.getElementById('timer').textContent=
+ '00:'+String(seconds).padStart(2,'0');
+ if(seconds<=0){
+ clearInterval(timer);
+ document.getElementById('alert').style.display='none';
+ document.getElementById('end').style.display='block';
+ }
+ },1000);
+}
+</script>
+</body>
+</html>
